@@ -1,87 +1,139 @@
-# Benchmarking the Evaluation Layer — Data Analysis Agent + Evaluator
+# Benchmarking & Evaluation Layer
 
-CSV + question -> answer + evidence + JSON trace, then trace -> scored evaluation.
-No auth, DB, or frontend.
+An AI-powered data analysis agent with a structured evaluation layer for inspecting datasets, answering natural-language questions, and validating the reliability of analytical outputs.
 
-## Setup
+## Overview
 
-Full-path Python is used because `python` resolves to a Store stub on this machine:
+This project explores how AI agents can perform data analysis while making their reasoning, evidence, and outputs easier to inspect and evaluate.
 
-```powershell
-& "C:\Users\Aayush\AppData\Local\Programs\Python\Python312\python.exe" -m pip install -r requirements.txt
+The system combines a data analysis workflow with an evaluation framework that examines whether an agent's answers are numerically correct, grounded in the supplied dataset, methodologically appropriate, complete, and free from unsupported claims.
+
+The repository also includes **EVAL//LAB**, a browser-based showcase for exploring agent behavior, traces, evaluation results, and benchmark examples.
+
+## Key Components
+
+### 1. Data Analysis Agent
+
+The agent accepts a CSV dataset and a natural-language question, then works through an analytical pipeline:
+
+- Dataset inspection and profiling.
+- Question interpretation and analytical planning.
+- Python-based analysis generation.
+- Restricted execution and validation.
+- Natural-language answers supported by numerical evidence.
+- Structured execution traces for inspection.
+
+### 2. Evaluation Framework
+
+The evaluation layer examines analytical outputs across five dimensions:
+
+| Dimension | What it evaluates |
+|---|---|
+| Numerical correctness | Whether reported values are correct |
+| Data grounding | Whether claims are supported by the dataset |
+| Method correctness | Whether the analytical approach is appropriate |
+| Completeness | Whether the response addresses the question |
+| Hallucination-free responses | Whether unsupported claims are avoided |
+
+The framework also supports structured trace inspection, provenance checks, and validation of analytical claims.
+
+### 3. EVAL//LAB
+
+EVAL//LAB is the static web interface for exploring the project.
+
+It provides:
+
+- Agent overview and demonstrations.
+- Trace Explorer.
+- Evaluation results.
+- Benchmark comparisons.
+- System architecture.
+
+**Live showcase:**  
+[Open EVAL//LAB](https://aayushx9.github.io/benchmarking-evaluation-layer/)
+
+**Data Analysis Agent showcase:**  
+[Explore the Data Analysis Agent](https://aayushx9.github.io/benchmarking-evaluation-layer/data-analysis-agent/)
+
+## Repository Structure
+
+```text
+benchmarking-evaluation-layer/
+│
+├── docs/
+│   ├── index.html
+│   ├── assets/
+│   └── data-analysis-agent/
+│       ├── index.html
+│       ├── app.js
+│       ├── showcase.js
+│       └── assets/
+│
+├── src/
+├── benchmark/
+├── data/
+├── evaluations/
+├── examples/
+├── tests/
+│
+├── evaluate.py
+├── run_agent.py
+├── requirements.txt
+├── LEARNING_LOG.md
+└── README.md
 ```
 
-## Run
+The `docs/` directory contains the static GitHub Pages experience. The Python source, datasets, benchmarks, and evaluation artifacts remain separate from the published frontend.
 
-```powershell
-& "C:\Users\Aayush\AppData\Local\Programs\Python\Python312\python.exe" run_agent.py data/sample_eval_results.csv "Which task appears to be the most difficult?"
+## Running Locally
+
+### Requirements
+
+- Python 3.10+
+- pip
+
+### Installation
+
+```bash
+git clone https://github.com/Aayushx9/benchmarking-evaluation-layer.git
+cd benchmarking-evaluation-layer
+
+pip install -r requirements.txt
 ```
 
-## Test
+### Run the Agent
 
-```powershell
-& "C:\Users\Aayush\AppData\Local\Programs\Python\Python312\python.exe" -m pytest -q
+```bash
+python run_agent.py
 ```
 
-## How it works
+For available command-line options and evaluation workflows, refer to the project scripts and documentation.
 
-1. `src/inspector.py` — loads CSV with pandas, returns schema/summary.
-2. `src/llm_backend.py` — tries an OpenAI-compatible LLM (`OPENAI_API_KEY`,
-   optional `OPENAI_BASE_URL`/`OPENAI_MODEL`) for reasoning + code. Returns
-   `None` when unconfigured/failing so the run stays offline.
-3. `src/reasoner.py` — offline fallback: resolves synonyms to real columns
-   (`speed`->`latency_ms`, `price`->`cost_per_1k`), picks an intent
-   (`rank | compare | relationship | difficulty | outliers | count | aggregate`),
-   emits reasoning + composable steps.
-4. `src/codegen.py` — dynamically composes the pandas snippet from the plan
-   (sets `result`). Not fixed per-question templates.
-5. `src/executor.py` — AST-validates the code (no imports/file/network calls,
-   must set `result`) then executes it in a restricted namespace.
-6. `src/agent.py` — answers strictly from the execution result, saves the trace.
-7. `src/planner.py` — legacy keyword planner, kept for reference only.
+### Run Tests
 
-Traces land in `traces/trace_*.json`. Evaluations land in
-`evaluations/eval_<trace_id>.json`.
-
-## Evaluate a trace
-
-```powershell
-& "C:\Users\Aayush\AppData\Local\Programs\Python\Python312\python.exe" evaluate.py traces/trace_20260923T043041407326.json
-# multiple files: evaluate.py <trace1> <trace2> [--out-dir evaluations]
+```bash
+pytest
 ```
 
-## Benchmark the evaluator itself
+## Evaluation and Benchmarking
 
-The benchmark tests the **Evaluation Layer**, not the agent: 8 controlled cases
-in `benchmark/cases.json`, each built from a known-correct trace with exactly
-one documented error injected (wrong number, wrong method, incomplete answer,
-hallucinated column, unsupported claim, verbose-but-correct control, and a
-multi-error case). Each case carries ground-truth labels for all five evaluator
-dimensions plus expected pass/fail.
+The repository includes benchmark cases and evaluation artifacts for examining the behavior of the agent.
 
-```powershell
-& "C:\Users\Aayush\AppData\Local\Programs\Python\Python312\python.exe" benchmark/runner.py
-```
+Benchmark results should be interpreted in the context of the current test cases and evaluation criteria. They are useful for measuring consistency and identifying failure modes, but should not be treated as proof of general performance across arbitrary datasets or questions.
 
-The runner calls the existing `src.evaluator` (no second evaluator), needs no
-API key, and reports per-dimension accuracy with TP/FP/TN/FN confusion
-matrices, false positives, missed errors, and case-level pass/fail agreement.
-It records whether each score came from deterministic checks or the LLM judge.
-Results are saved to `benchmark/results.json` and `benchmark/REPORT.md`;
-benchmark tests live in `tests/test_benchmark.py`.
+## Deployment
 
-## How the evaluator works
+The frontend is hosted through GitHub Pages using the `docs/` directory on the `main` branch.
 
-- `src/evaluator/checks.py` — deterministic checks (offline): number-vs-result
-  matching with tolerance, schema/column grounding, method-vs-question heuristics,
-  completeness proxies, invented-column/value detection.
-- `src/evaluator/llm_judge.py` — optional LLM overlay for method, completeness,
-  and hallucination only (same `OPENAI_API_KEY`/`OPENAI_BASE_URL`/`EVAL_MODEL`
-  vars). Skipped when unconfigured; per-dimension `source` records what ran.
-- `src/evaluator/evaluator.py` — `evaluate_trace()` (pure) + `evaluate_trace_file()`
-  (reads trace, writes `evaluations/` JSON). Overall = mean of 5 dims;
-  pass = overall >= 0.7 with numerical and hallucination both >= 0.5.
+The published interface is static. It displays bundled demonstrations and evaluation artifacts; it does not run the Python backend or execute arbitrary user questions on GitHub Pages.
 
-## Sample questions
+## Project Focus
 
-See `examples/sample_questions.md`.
+This project focuses on building analytical agents whose outputs are not only useful, but also inspectable and verifiable.
+
+The central idea is simple: **an analytical answer should be accompanied by evidence that makes it possible to understand and evaluate how that answer was produced.**
+
+---
+
+**Repository:** [Aayushx9/benchmarking-evaluation-layer](https://github.com/Aayushx9/benchmarking-evaluation-layer)  
+**Live Demo:** [EVAL//LAB](https://aayushx9.github.io/benchmarking-evaluation-layer/)
